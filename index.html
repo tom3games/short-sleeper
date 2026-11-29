@@ -241,12 +241,13 @@ html[lang=en] .mag .mast b{font-size:min(6.6vw,5svh,30px)}
 .mag .stamp b{font-family:var(--pop);font-weight:400;font-size:min(13vw,8svh,52px);line-height:1}
 .mag .stamp span{font-size:10px;font-weight:800;text-align:center;line-height:1.15;padding:0 4px}
 .rBtns{width:min(390px,100%);display:flex;flex-direction:column;gap:7px;align-items:stretch}
-.rRow{display:flex;gap:8px}.rRow>*{flex:1}
+.rRow{display:flex;gap:8px}.rRow>*{flex:1}.rRow>#bX svg{width:24px;height:24px}.rRow>#bX{flex:0 0 54px;width:54px;min-height:54px;padding:0;display:flex;align-items:center;justify-content:center}
 #bAgain{min-height:54px;border-radius:27px;background:var(--suit);color:#fff;font-family:var(--pop);font-size:20px;border:3px solid var(--ink);box-shadow:0 4px 0 #000}
 #bAgain:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
 .ghost{min-height:44px;border-radius:22px;border:1.5px solid rgba(251,247,238,.6);color:var(--paper);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
 .ghost svg{width:16px;height:16px;fill:currentColor}
-.tlink{min-height:40px;color:rgba(251,247,238,.75);font-size:13px;font-weight:800;text-decoration:underline}
+.homeIcon{position:fixed;top:var(--top);left:max(8px,env(safe-area-inset-left));z-index:40;width:44px;height:40px;border:1.5px solid rgba(251,247,238,.55);border-radius:20px;background:rgba(20,26,44,.72);color:var(--paper);display:flex;align-items:center;justify-content:center}
+.homeIcon svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #boot-err{position:fixed;inset:auto 8px 8px 8px;z-index:99;background:#fff;color:#b00;font:12px/1.4 monospace;white-space:pre-wrap;padding:10px;border-radius:8px}
 </style>
 </head>
@@ -339,10 +340,9 @@ html[lang=en] .mag .mast b{font-size:min(6.6vw,5svh,30px)}
     <div class="stamp" id="rStamp"><b id="rRank"></b><span id="rTitle"></span></div>
   </div>
   <div class="rBtns">
-    <div class="rRow"><button id="bAgain" type="button" data-t="again"></button></div>
-    <div class="rRow"><button class="ghost" id="bSave" type="button" data-t="save"></button><button class="ghost" id="bX" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg><span data-t="xPost"></span></button></div>
-    <button class="tlink" id="bTitle" type="button" data-t="toTitle"></button>
+    <div class="rRow"><button id="bAgain" type="button" data-t="again"></button><button class="ghost" id="bX" type="button" aria-label="Xでポスト"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg></button></div>
   </div>
+  <button id="bTitle" class="homeIcon" aria-label="タイトルへ"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg></button>
 </main>
 
 <script>
@@ -375,7 +375,7 @@ html[lang=en] .mag .mast b{font-size:min(6.6vw,5svh,30px)}
 <script src="art.js?v=2"></script>
 <script src="core.js?v=3"></script>
 <script src="bot.js?v=2"></script>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=5"></script>
 <script src="support.js?v=5" data-ja="枕" data-en="a pillow"></script>
 </body>
 </html>

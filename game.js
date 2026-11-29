@@ -15,6 +15,7 @@
     document.documentElement.lang = lang
     document.querySelectorAll('[data-t]').forEach(el => { const v = T()[el.dataset.t]; if (v != null) el.textContent = v })
     document.querySelectorAll('[data-h]').forEach(el => { el.innerHTML = T()[el.dataset.h] })
+    $('#bX').setAttribute('aria-label', T().xPost); $('#bTitle').setAttribute('aria-label', T().toTitle)
     $('#langTxt').textContent = lang === 'ja' ? 'EN' : '日本語'
     $('#tTitle').innerHTML = lang === 'ja' ? '1日<em>3分</em>の<br>ショート<br>スリーパー' : 'The <em>3-Minute</em><br>Sleeper'
     $('#eyeLab').textContent = T().eye
@@ -601,10 +602,6 @@
     const text = tx.xText.replace('{h}', h).replace('{m}', m).replace('{t}', tx.titles[r.title])
     if (window.TM) TM.share('x')
     window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent('https://tom3games.github.io/short-sleeper/'), '_blank', 'noopener')
-  }
-  $('#bSave').onclick = async () => {
-    if (window.TM) TM.share('save')
-    const cv = await drawMag(); const a = document.createElement('a'); a.download = 'short-sleeper.png'; a.href = cv.toDataURL('image/png'); a.click()
   }
   // 結果の画像（週刊誌の表紙を描き直す）
   function loadImg(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src }) }
