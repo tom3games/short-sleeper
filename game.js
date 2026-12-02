@@ -5,8 +5,24 @@
   const C = window.SSCore, P = C.P, TX = window.SS_TXT, LAY = window.SS_LAYOUT, ART = window.SS_ART
   const $ = s => document.querySelector(s)
   const qs = new URLSearchParams(location.search)
-  let lang = (() => { try { const l = localStorage.getItem('ss_lang'); if (l) return l } catch (e) {} return /^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en' })()
-  if (qs.get('lang')) lang = qs.get('lang') === 'en' ? 'en' : 'ja'
+  // 言語: ?lang=ko などで固定して開ける（韓国語のリンクを人に渡す用）。無ければ保存値、無ければ端末の言語（2026-12-02 韓国語版）
+  const LANGS = ['ja', 'en', 'ko'], LANG_LABEL = { ja: 'JA', en: 'EN', ko: '한국' }
+  let lang = (() => { try { const l = localStorage.getItem('ss_lang'); if (LANGS.includes(l)) return l } catch (e) {} return (n => /^ja/i.test(n) ? 'ja' : /^ko/i.test(n) ? 'ko' : 'en')(navigator.language || 'ja') })()
+  if (LANGS.includes((qs.get('lang') || '').slice(0, 2))) lang = qs.get('lang').slice(0, 2)
+  const S3 = (ja, en, ko) => lang === 'ja' ? ja : lang === 'ko' ? ko : en
+  // 「」は韓国語では “ ”
+  const QO = () => lang === 'ko' ? '“' : '「', QC = () => lang === 'ko' ? '”' : '」'
+  // 言語: ボタンで3つの一覧を開いて選ぶ。外を押すと閉じ、その1回は下に通さない（2026-12-02）
+  const LANG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;flex:none;vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>'
+  function langMenu(open) { const m = document.getElementById('langMenu'), b = document.getElementById('bLang'); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (!open) return; const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth; let top = r.bottom + 6; if (top + mh > innerHeight - 4) top = Math.max(4, r.top - mh - 6); m.style.top = Math.round(top) + 'px'; if (r.right - mw < 4) { m.style.left = Math.round(Math.max(4, r.left)) + 'px'; m.style.right = 'auto' } else { m.style.right = Math.max(4, Math.round(innerWidth - r.right)) + 'px'; m.style.left = 'auto' } }
+  function langButton() { document.getElementById('bLang').innerHTML = LANG_ICON + LANG_LABEL[lang]; document.querySelectorAll('#langMenu [data-l]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === lang))) }
+  function bindLangMenu(pick) {
+    document.getElementById('bLang').addEventListener('click', e => { e.stopPropagation(); langMenu(document.getElementById('langMenu').hidden) })
+    document.querySelectorAll('#langMenu [data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); langMenu(false); pick(b.dataset.l) }))
+    const shut = e => { const m = document.getElementById('langMenu'); if (m.hidden || e.target.closest('#langMenu,#bLang')) return; if (e.type === 'click') langMenu(false); e.preventDefault(); e.stopPropagation() }
+    for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) document.addEventListener(ev, shut, { capture: true, passive: false })
+  }
+
   const T = () => TX[lang]
   const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} } }
 
@@ -16,8 +32,9 @@
     document.querySelectorAll('[data-t]').forEach(el => { const v = T()[el.dataset.t]; if (v != null) el.textContent = v })
     document.querySelectorAll('[data-h]').forEach(el => { el.innerHTML = T()[el.dataset.h] })
     $('#bX').setAttribute('aria-label', T().xPost); $('#bTitle').setAttribute('aria-label', T().toTitle)
-    $('#langTxt').textContent = lang === 'ja' ? 'EN' : '日本語'
-    $('#tTitle').innerHTML = lang === 'ja' ? '1日<em>3分</em>の<br>ショート<br>スリーパー' : 'The <em>3-Minute</em><br>Sleeper'
+    langButton()
+    $('#tTitle').innerHTML = S3('1日<em>3分</em>の<br>ショート<br>スリーパー', 'The <em>3-Minute</em><br>Sleeper', '하루 <em>3분</em><br>쇼트<br>슬리퍼')
+    if (lang === 'ko' && document.fonts && document.fonts.load) document.fonts.load('800 30px "Gothic A1"', '가').catch(() => {})
     $('#eyeLab').textContent = T().eye
     if (run) { updateTop(true); buildPlanner() }
     updateItem(true)
@@ -46,7 +63,7 @@
   function snd() { Snd.init() }
   $('#bMute').onclick = () => { snd(); setMute(!muted) }
   $('#bMuteP').onclick = () => { snd(); setMute(!muted) }
-  $('#bLang').onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; store.set('ss_lang', lang); applyLang() }
+  bindLangMenu(l => { lang = l; store.set('ss_lang', lang); applyLang() })
   $('#bHow').onclick = () => { snd(); Snd.play('click'); show('#vHow') }
   $('#bHowBack').onclick = () => show('#vTitle')
   $('#bStart').onclick = () => { snd(); Snd.play('click'); start() }
@@ -120,7 +137,7 @@
     switch (e.type) {
       case 'scene': clearFx(); Snd.play('flip', { vol: 0.7 }); Snd.loop('amb', ['tv', 'gym', 'live'].includes(sc.id) ? null : 'snd/murmur.mp3', sc.id === 'interview' ? 0.12 : 0.2); fx.lineT = 2.5; fx.chat = []; break
       case 'sleep': break
-      case 'wake': if (e.deep) { Snd.play('boing', { vol: 0.5 }); ono(lang === 'ja' ? 'はっ' : 'Huh!', 'guru', 0.9) } break
+      case 'wake': if (e.deep) { Snd.play('boing', { vol: 0.5 }); ono(S3('はっ', 'Huh!', '헉'), 'guru', 0.9) } break
       case 'snore': Snd.play('sn', { vol: 0.9 }); break
       case 'warn': Snd.play('vib', { vol: 0.45 }); break
       case 'buzz': Snd.play('watch', { vol: 1 }); Snd.play('vib', { vol: 0.8 }); fx.buzzT = 1.6; break
@@ -455,7 +472,7 @@
       const id = sc.id
       let html = '', show = false
       if (id === 'tv') { show = true; html = `<div style="background:#111;border:3px solid #333;border-radius:4px;padding:6px 4px;text-align:center;color:${win ? '#ffd23a' : '#ff4a3a'};font-size:clamp(12px,3.6cqw,16px)">${win ? tx.wins.tv : 'ON AIR'}</div>` }
-      else if (id === 'seminar') { show = true; html = `<div style="background:#f8f6f0;border:3px solid #1d1a17;padding:6px 8px;color:#1d1a17;font-size:clamp(12px,3.6cqw,16px);line-height:1.3;min-height:3.2em">${win ? tx.wins.seminar : (lang === 'ja' ? '睡眠は1日3分で足りる' : 'You only need 3 minutes')}</div>` }
+      else if (id === 'seminar') { show = true; html = `<div style="background:#f8f6f0;border:3px solid #1d1a17;padding:6px 8px;color:#1d1a17;font-size:clamp(12px,3.6cqw,16px);line-height:1.3;min-height:3.2em">${win ? tx.wins.seminar : S3('睡眠は1日3分で足りる', 'You only need 3 minutes', '잠은 하루 3분이면 충분')}</div>` }
       else if (win) { show = true; html = `<div style="display:inline-block;background:${id === 'live' ? '#111' : '#fff'};color:${id === 'live' ? '#fff' : '#1d1a17'};border:2.5px solid #1d1a17;border-radius:6px;padding:4px 8px;font-size:clamp(12px,3.6cqw,16px)">${tx.wins[id]}</div>` }
       sg.style.display = show ? '' : 'none'; if (sg.dataset.h !== html) { sg.innerHTML = html; sg.dataset.h = html }
     }
@@ -490,7 +507,7 @@
       b.el.style.left = x + 'px'; b.el.style.top = y + 'px'
       const tail = (b.who === 'guru' ? ga.x - 20 : a.x) - (x - bw / 2); b.el.style.setProperty('--tx', Math.max(12, Math.min(bw - 12, tail)) + 'px')
     }
-    if (fx.snoring && Math.floor(now * 1.6) !== render.lastZ) { render.lastZ = Math.floor(now * 1.6); ono(lang === 'ja' ? 'ぐおー' : 'ZZZ', 'guru', 1.1) }
+    if (fx.snoring && Math.floor(now * 1.6) !== render.lastZ) { render.lastZ = Math.floor(now * 1.6); ono(S3('ぐおー', 'ZZZ', '드르렁'), 'guru', 1.1) }
     // 見つかった瞬間
     $('#slow').classList.toggle('on', !!run.spot)
     // 目のボタン
@@ -517,7 +534,7 @@
     return Math.floor(mins / 60) % 24 + ':' + String(mins % 60).padStart(2, '0')
   }
   let lastTop = ''
-  function fmtF(f) { return lang === 'ja' ? f.toFixed(1) + '万' : (f / 100).toFixed(2) + 'M' }
+  function fmtF(f) { return S3(f.toFixed(1) + '万', (f / 100).toFixed(2) + 'M', f.toFixed(1) + '만') }
   function updateTop(force) {
     if (!run) return
     const key = [run.idx, run.exposures, run.excuses, Math.round(run.followers * 10), lang].join('|')
@@ -532,7 +549,7 @@
     $('#marks').innerHTML = mk
     $('#fol').textContent = fmtF(run.followers)
     const pf = Number(prev[3]) / 10, df = run.followers - pf
-    if (prev.length > 3 && Math.abs(df) >= 1) { const d = $('#fdl'); d.textContent = (df > 0 ? '+' : '') + (lang === 'ja' ? df.toFixed(1) : (df / 100).toFixed(2)); d.className = 'dlt ' + (df > 0 ? 'p' : 'm'); clearTimeout(updateTop.tm); updateTop.tm = setTimeout(() => d.textContent = '', 1500) }
+    if (prev.length > 3 && Math.abs(df) >= 1) { const d = $('#fdl'); d.textContent = (df > 0 ? '+' : '') + (lang === 'en' ? (df / 100).toFixed(2) : df.toFixed(1)); d.className = 'dlt ' + (df > 0 ? 'p' : 'm'); clearTimeout(updateTop.tm); updateTop.tm = setTimeout(() => d.textContent = '', 1500) }
   }
   // 変装ボタン: いまの道具の絵と残りの数
   const ITEM_ICON = {
@@ -573,7 +590,7 @@
     const col = photo === 'guru_collapse'
     $('#rPhoto').innerHTML = (r.jSlept ? `<img src="img/jour_zzz.webp" alt="" style="height:24%;left:-3%;bottom:34%">` : r.exposures ? `<img src="img/jour_gotcha.webp" alt="" style="height:24%;left:-3%;bottom:34%">` : '') + `<img src="img/${photo}.webp" alt="" style="height:${col ? 34 : 70}%;right:${col ? 3 : 6}%;bottom:${col ? 30 : 4}%">`
     void ar
-    $('#rHead').innerHTML = headText(r).replace(/「(.+?)」/, '「<em>$1</em>」')
+    $('#rHead').innerHTML = headText(r).replace(/「(.+?)」/, '「<em>$1</em>」').replace(/“(.+?)”/, '“<em>$1</em>”')
     // 今週の寝言・一番使った言い訳
     const q = coverLines(r)
     $('#rQuote').hidden = !q.length; $('#rQuote').innerHTML = q.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')
@@ -593,8 +610,8 @@
   }
   function coverLines(r) {
     const tx = T(), out = []
-    if (r.quote != null) out.push([tx.quoteL + (r.quoteViral ? ' ' + tx.viralTag : ''), '「' + tx.mutters[r.quote] + '」'])
-    if (r.topEx) out.push([tx.topExL + (r.topN > 1 ? ` ×${r.topN}` : ''), '「' + tx.ex[r.topEx] + '」'])
+    if (r.quote != null) out.push([tx.quoteL + (r.quoteViral ? ' ' + tx.viralTag : ''), QO() + tx.mutters[r.quote] + QC()])
+    if (r.topEx) out.push([tx.topExL + (r.topN > 1 ? ` ×${r.topN}` : ''), QO() + tx.ex[r.topEx] + QC()])
     return out
   }
   $('#bX').onclick = () => {
@@ -606,35 +623,36 @@
   // 結果の画像（週刊誌の表紙を描き直す）
   function loadImg(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src }) }
   async function drawMag() {
+    if (lang === 'ko' && document.fonts && document.fonts.load) await Promise.all(['58px "Black Han Sans"', '800 30px "Gothic A1"'].map(f => document.fonts.load(f, '가'))).catch(() => {})
     const r = run.result, tx = T(), W = 900, H = 1200, cv = document.createElement('canvas'); cv.width = W; cv.height = H
     const c = cv.getContext('2d')
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#d9d2c3'); g.addColorStop(1, '#a89f8c'); c.fillStyle = g; c.fillRect(0, 0, W, H)
     const photo = $('#rPhoto img'); const im = photo && await loadImg(photo.getAttribute('src'))
     if (im) { const hh = H * (photo.src.includes('collapse') ? 0.42 : 0.8), ww = hh * im.width / im.height; c.drawImage(im, W - ww - 20, H - hh, ww, hh) }
-    c.fillStyle = '#d8261c'; c.fillRect(0, 0, W, 150); c.fillStyle = '#fff'; c.font = '86px "RocknRoll One", sans-serif'; c.textBaseline = 'middle'; c.fillText(tx.paper, 24, 78)
-    c.font = '800 26px "M PLUS 1p", sans-serif'; c.textAlign = 'right'; c.fillText(tx.paperNo, W - 24, 78); c.textAlign = 'left'
+    c.fillStyle = '#d8261c'; c.fillRect(0, 0, W, 150); c.fillStyle = '#fff'; c.font = '86px "RocknRoll One", "Black Han Sans", sans-serif'; c.textBaseline = 'middle'; c.fillText(tx.paper, 24, 78)
+    c.font = '800 26px "M PLUS 1p", "Gothic A1", sans-serif'; c.textAlign = 'right'; c.fillText(tx.paperNo, W - 24, 78); c.textAlign = 'left'
     const head = headText(r)
-    c.font = '58px "RocknRoll One", sans-serif'; c.lineJoin = 'round'
+    c.font = '58px "RocknRoll One", "Black Han Sans", sans-serif'; c.lineJoin = 'round'
     const lines = []; let cur = ''
-    for (const ch of head) { if (c.measureText(cur + ch).width > W * 0.58) { lines.push(cur); cur = ch } else cur += ch }
+    for (const ch of (lang === 'ko' ? head.split(/(?<= )/) : head)) { if (c.measureText(cur + ch).width > W * 0.58) { lines.push(cur); cur = ch } else cur += ch }
     lines.push(cur)
     lines.forEach((l, i) => { const y = 220 + i * 72; c.lineWidth = 12; c.strokeStyle = '#000'; c.strokeText(l, 26, y); c.fillStyle = '#fff'; c.fillText(l, 26, y) })
     const h = Math.floor(r.sleepMin / 60), m = r.sleepMin % 60
     const rows = [[tx.claim, tx.claimV], [tx.real, tx.hm.replace('{h}', h).replace('{m}', m)], [tx.bust, r.exposures + tx.times], [tx.exc, r.excuses + tx.times], [tx.fol, fmtF(r.followers)]]
     c.fillStyle = '#fff'; c.fillRect(24, H - 330, 420, 300); c.lineWidth = 4; c.strokeStyle = '#000'; c.strokeRect(24, H - 330, 420, 300)
-    rows.forEach(([k, v], i) => { c.font = '800 30px "M PLUS 1p", sans-serif'; c.fillStyle = i === 1 ? '#d8261c' : '#1d1a17'; c.fillText(k, 44, H - 300 + i * 56); c.textAlign = 'right'; c.fillText(v, 424, H - 300 + i * 56); c.textAlign = 'left' })
+    rows.forEach(([k, v], i) => { c.font = '800 30px "M PLUS 1p", "Gothic A1", sans-serif'; c.fillStyle = i === 1 ? '#d8261c' : '#1d1a17'; c.fillText(k, 44, H - 300 + i * 56); c.textAlign = 'right'; c.fillText(v, 424, H - 300 + i * 56); c.textAlign = 'left' })
     c.save(); c.translate(W - 170, H - 170); c.rotate(-0.2); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(0, 0, 130, 0, 7); c.fill(); c.lineWidth = 10; c.strokeStyle = '#d8261c'; c.stroke()
-    c.fillStyle = '#d8261c'; c.textAlign = 'center'; c.font = '120px "RocknRoll One", sans-serif'; c.fillText(r.rank, 0, -16); c.font = '800 24px "M PLUS 1p", sans-serif'; c.fillText(tx.titles[r.title], 0, 72); c.restore()
+    c.fillStyle = '#d8261c'; c.textAlign = 'center'; c.font = '120px "RocknRoll One", "Black Han Sans", sans-serif'; c.fillText(r.rank, 0, -16); c.font = '800 24px "M PLUS 1p", "Gothic A1", sans-serif'; c.fillText(tx.titles[r.title], 0, 72); c.restore()
     // 今週の寝言・一番使った言い訳（白い札）
     const ql = coverLines(r)
     ql.forEach(([k, v], i) => {
       const y = H - 330 - 20 - (ql.length - i) * 96
       c.save(); c.translate(24, y); c.rotate(-0.02)
-      c.font = '800 34px "M PLUS 1p", sans-serif'; const vw = Math.min(W * 0.62, c.measureText(v).width + 28)
-      c.fillStyle = '#111'; c.fillRect(0, 0, vw, 84); c.fillStyle = '#ffd23a'; c.font = '800 22px "M PLUS 1p", sans-serif'; c.fillText(k, 14, 22)
-      c.fillStyle = '#fff'; c.font = '800 34px "M PLUS 1p", sans-serif'; let vv = v; while (c.measureText(vv).width > vw - 28 && vv.length > 4) vv = vv.slice(0, -2) + '」'; c.fillText(vv, 14, 60); c.restore()
+      c.font = '800 34px "M PLUS 1p", "Gothic A1", sans-serif'; const vw = Math.min(W * 0.62, c.measureText(v).width + 28)
+      c.fillStyle = '#111'; c.fillRect(0, 0, vw, 84); c.fillStyle = '#ffd23a'; c.font = '800 22px "M PLUS 1p", "Gothic A1", sans-serif'; c.fillText(k, 14, 22)
+      c.fillStyle = '#fff'; c.font = '800 34px "M PLUS 1p", "Gothic A1", sans-serif'; let vv = v; while (c.measureText(vv).width > vw - 28 && vv.length > 4) vv = vv.slice(0, -2) + QC(); c.fillText(vv, 14, 60); c.restore()
     })
-    c.fillStyle = '#1d1a17'; c.font = '800 22px "M PLUS 1p", sans-serif'; c.textAlign = 'right'; c.fillText('tom3games.github.io/short-sleeper', W - 20, H - 14)
+    c.fillStyle = '#1d1a17'; c.font = '800 22px "M PLUS 1p", "Gothic A1", sans-serif'; c.textAlign = 'right'; c.fillText('tom3games.github.io/short-sleeper', W - 20, H - 14)
     return cv
   }
 

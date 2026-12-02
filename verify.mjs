@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 const ROOT = import.meta.dirname
 mkdirSync(ROOT + '/shots', { recursive: true })
-const PORT = 5461
+const PORT = Number(process.env.VPORT || 5461)
 const server = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT) } })
 await new Promise(r => setTimeout(r, 400))
 const URL0 = `http://localhost:${PORT}/`
@@ -292,8 +292,8 @@ await t('途中でエラーが出ていない', async () => { expect(p.errs.leng
 await p.close()
 
 // ---- 3サイズ × 全画面（日英）で一画面に収まる
-for (const lang of ['ja', 'en']) for (const [w, h, name] of SIZES) {
-  const q = await open(browser, { viewport: { width: w, height: h }, locale: lang === 'en' ? 'en-US' : 'ja-JP' })
+async function sizeWalk(br, lang, w, h, name, extra = {}) {
+  const q = await open(br, { viewport: { width: w, height: h }, locale: { en: 'en-US', ko: 'ko-KR' }[lang] || 'ja-JP', ...extra })
   const views = {}
   views.title = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-title.png` })
   await q.click('#bHow'); views.how = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-how.png` }); await q.click('#bHowBack')
@@ -311,8 +311,29 @@ for (const lang of ['ja', 'en']) for (const [w, h, name] of SIZES) {
   await t(`${lang} ${name}: 言い訳の3択が画面内で44px以上`, async () => { expect(chReach.every(Boolean), JSON.stringify(chReach)) })
   await t(`${lang} ${name}: 吹き出しがはみ出さない`, async () => { expect(!bubOut.length, JSON.stringify(bubOut)) })
   await t(`${lang} ${name}: はみ出し・エラーなし`, async () => { const o = await overflow(q); expect(o.sw <= o.W && !o.bad.length && !q.errs.length, JSON.stringify(o) + q.errs.join('|')) })
+  if (lang === 'ko') await t(`ko ${name}: 全画面にかな・漢字・「」が残らない（遊び方・遊ぶ画面・週刊誌・X の文）`, async () => {
+    const r = await q.evaluate(() => { const out = []; for (const id of ['vTitle', 'vHow', 'vPlay', 'vResult']) { const e = document.getElementById(id), h = e.hidden; e.hidden = false; out.push(e.innerText); e.hidden = h } out.push(document.title === document.title ? '' : '', (document.querySelector('#tmSupport') || {}).textContent || '', document.querySelector('#bLang').textContent); let u = ''; const o = window.open; window.open = x => { u = x }; document.querySelector('#bX').click(); window.open = o; out.push(decodeURIComponent(u).replace(/&url=.*/, '')); return out })
+    const bad = r.filter(x => /[ぁ-んァ-ヶ一-龠「」]/.test(x)).map(x => x.match(/.{0,20}[ぁ-んァ-ヶ一-龠「」].{0,20}/)[0]); expect(!bad.length && /[가-힣]/.test(r.join('')), bad.join(' / '))
+  })
   await q.close()
 }
+for (const lang of ['ja', 'en']) for (const [w, h, name] of SIZES) await sizeWalk(browser, lang, w, h, name)
+await sizeWalk(browser, 'ko', 360, 640, 'small')
+await t('韓国語: 文言の鍵が日本語とそろう（入れ子・配列の数も）', async () => {
+  const r = await (async () => { const q = await open(browser); const r = await q.evaluate(() => { const u = window.SS_TXT, bad = []; const d = (a, b, p) => { for (const k in a) { if (!(k in b)) bad.push(p + k); else if (typeof a[k] === 'object') { if (Array.isArray(a[k]) && a[k].length !== b[k].length) bad.push('len ' + p + k); else d(a[k], b[k], p + k + '.') } } }; d(u.ja, u.ko, ''); const kana = JSON.stringify(u.ko).match(/[ぁ-んァ-ヶ一-龠「」]/g); return { bad, kana } }); await q.close(); return r })()
+  expect(!r.bad.length && !r.kana, JSON.stringify(r))
+})
+await t('韓国語: ?lang=ko と韓国語の端末は韓国語で開く・言語ボタンで3つから選べる・外を押すと閉じる', async () => {
+  const c1 = await browser.newContext({ locale: 'ko-KR' }); await muteContext(c1); const a = await c1.newPage(); await a.goto(URL0); await a.waitForFunction(() => window.__ssReady)
+  const k1 = await a.evaluate(() => [document.documentElement.lang, document.querySelector('#bStart').textContent, document.querySelector('#bLang').textContent]); await c1.close()
+  const c2 = await browser.newContext({ locale: 'ja-JP' }); await muteContext(c2); const b = await c2.newPage(); await b.goto(URL0 + '?lang=ko'); await b.waitForFunction(() => window.__ssReady); await b.waitForTimeout(450)
+  const k2 = await b.evaluate(() => document.documentElement.lang)
+  const seq = []; for (const l of ['ja', 'en', 'ko']) { await b.click('#bLang'); const open = await b.evaluate(() => !document.querySelector('#langMenu').hidden); await b.click(`#langMenu [data-l="${l}"]`); seq.push(await b.evaluate(() => document.documentElement.lang) + (open ? '' : '-menu-not-open')) }
+  await b.click('#bLang'); await b.click('#bStart'); const closed = await b.evaluate(() => [document.querySelector('#langMenu').hidden, document.querySelector('#vPlay').hidden]); if (!closed[0] || !closed[1]) seq.push('outside-tap:' + closed)
+  await b.click('#bLang'); await b.waitForTimeout(100); await b.screenshot({ path: ROOT + '/shots/v-langmenu.png' })
+  await c2.close()
+  expect(k1[0] === 'ko' && /[가-힣]/.test(k1[1]) && k1[2] === '한국' && k2 === 'ko' && seq.join() === 'ja,en,ko', JSON.stringify({ k1, k2, seq })); return { k1, seq }
+})
 await browser.close()
 
 // ---- WebKit（iPhone 相当）: 本物のタップと押しっぱなし
@@ -343,6 +364,7 @@ await t('WebKit: 変装ボタンを本物のタップで押せる', async () => 
   await tapReal(wp, 'item', true); await wp.evaluate(() => SS.dbg.step(2))
   const r = await wp.evaluate(() => ({ wear: SS.run.wear && SS.run.wear.id, left: SS.run.items.length })); expect(r.wear === 'shades' && r.left === 0, JSON.stringify(r)); return r
 })
+{ const wk = await webkit.launch(); await sizeWalk(wk, 'ko', 390, 844, 'webkit-phone', { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await wk.close() }
 await t('WebKit: エラーなし', async () => { expect(wp.errs.length === 0, wp.errs.join('|')) })
 // ページを離れた時に音を止める（2026-11-11 練り消し: 横丁に戻っても iPhone で BGM が鳴り続けた）。音は鳴らさない（mute.mjs）
 {
