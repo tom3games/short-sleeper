@@ -634,7 +634,7 @@
     const head = headText(r)
     c.font = '58px "RocknRoll One", "Black Han Sans", sans-serif'; c.lineJoin = 'round'
     const lines = []; let cur = ''
-    for (const ch of (lang === 'ko' ? head.split(/(?<= )/) : head)) { if (c.measureText(cur + ch).width > W * 0.58) { lines.push(cur); cur = ch } else cur += ch }
+    for (const ch of (lang === 'ko' ? head.replace(/ /g, ' \u0000').replace(/\u0000$/, '').split('\u0000') : head)) { if (c.measureText(cur + ch).width > W * 0.58) { lines.push(cur); cur = ch } else cur += ch }
     lines.push(cur)
     lines.forEach((l, i) => { const y = 220 + i * 72; c.lineWidth = 12; c.strokeStyle = '#000'; c.strokeText(l, 26, y); c.fillStyle = '#fff'; c.fillText(l, 26, y) })
     const h = Math.floor(r.sleepMin / 60), m = r.sleepMin % 60
